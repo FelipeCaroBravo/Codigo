@@ -51,6 +51,8 @@ def end_point_rotation():
                 break
             else:
                 contTries+=1
+    if (contTries >= maxTries):
+        print(f"No hay posiciones posibles")
 
 def reptation(pos):
     N.pop(0)
