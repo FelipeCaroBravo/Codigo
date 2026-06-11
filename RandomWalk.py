@@ -2,11 +2,11 @@ import random
 import numpy as np
 import matplotlib.pyplot as plt
 
-#random.seed(10)
+random.seed(10)
 nPruebas = 10   #Numero de pruebas
 nMovimientos = 100  #Movimientos por prueba 
 
-prom = open(f"Promedios.txt","a")
+prom = open(f"PromediosRW.txt","a")
 prom.truncate(0)
 
 W = [[]for _ in range(nMovimientos)]    #Funcion W(N)
@@ -55,7 +55,7 @@ for i in range(nPruebas):
 
 datos=np.array(W)
 p=np.mean(datos,axis=(1))
-prom.write(f"Promedio movimiento: [x , y] \n{p}\n")
+prom.write(f"{p}")
 
 fig,ax = plt.subplots()
 ax.plot(M,p)
