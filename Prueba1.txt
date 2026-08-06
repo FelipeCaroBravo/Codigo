@@ -1,3 +1,0 @@
-
-Prueba 0: 
-Posicion final: [-12  22]

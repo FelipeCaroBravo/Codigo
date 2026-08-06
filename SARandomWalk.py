@@ -2,7 +2,7 @@ import random
 import numpy as np
 import matplotlib.pyplot as plt
 
-def rndPos(pos):
+def rndPos(pos):        #Funcion que genera nuevos movimentos aleatorios
     vertOhor = random.randint(0, 1)    #Movimiento vertical u horizontal
     if (vertOhor == 0):
         arOab = random.randint(0, 1)   #Movimiento hacia arriba o hacia abajo
@@ -18,59 +18,107 @@ def rndPos(pos):
             posAux = np.add(pos, (1, 0))
     return posAux
 
-def chkPos(pos1):
-    if(any(np.array_equal(arr,pos1)for arr in N)):
+def chkPos(arrPos, pos):        #Funcion que revisa si la posicion existe en el arreglo
+    if(any(np.array_equal(arr,pos)for arr in arrPos)):
         return True
     else:
         return False
 
-def end_point_rotation():
-    contTries = 0
-    print(N[0])
-    q = [[N[0][0]-N[1][0], N[0][1]-N[1][1]]]
-    print(q[0])
-    NAux = [0,0]
-    while (contTries < maxTries):
-        rnd = random.randint(0, 1)
-        print(rnd)
-        if(rnd == 0):
-            if(chkPos(q)==False):
-                NAux[0] = -q[0][1] + N[1][0]
-                NAux[1] = q[0][0] + N[1][1]
-                N[0] = NAux
-                print(NAux)
-                break
-            else:
-                contTries+=1
-        elif(rnd == 1):
-            if(chkPos(q)==False):
-                NAux[0] = q[0][1] + N[1][0]
-                NAux[1] = -q[0][0] + N[1][1]
-                N[0] = NAux
-                print(NAux)
-                break
-            else:
-                contTries+=1
-    if (contTries >= maxTries):
-        print(f"No hay posiciones posibles")
+def chkArrayEqual(arrPos, arrPos1):
+    if len(arrPos) != len(arrPos1):
+        return False
+    return all(np.array_equal(arrPos[i], arrPos1[i]) for i in range(len(arrPos)))
 
-def reptation(pos):
-    N.pop(0)
-    contTries = 0
-    while (contTries < maxTries):
-        posAux = rndPos(pos)
-        if(chkPos(posAux)):
-            contTries+=1
-        else:
-            contTries = 0
-            pos = posAux
-            N.append(pos)
-            break
+def chkArray(arrPos):        #Funcion que revisa si el arreglo contiene posiciones repetidas
+    xPosChk = [arrPos[x][0] for x in range(len(arrPos))]
+    yPosChk = [arrPos[y][1] for y in range(len(arrPos))]
+    if(len(set(zip(xPosChk,yPosChk))) == len(arrPos)):
+        return False
+    else:
+        return True
+          
+def end_point_rotation(arrPos, iniOfin):        #Funcion que rota el indice "eprIndex" de un arreglo "arrPos" entregando un nuevo arreglo
+    arrPosEPR = [p.copy() for p in arrPos]
+    rnd = random.randint(0, 1)
+    if(iniOfin == 0):       #Rotacion del punto inicial
+        p = [[arrPos[0][0]-arrPos[1][0], arrPos[0][1]-arrPos[1][1]]]
+        if(rnd == 0):       #Rotacion 90º
+            arrPosEPR[0][0] = -p[0][1] + arrPos[1][0]
+            arrPosEPR[0][1] = p[0][0] + arrPos[1][1]
+        elif(rnd == 1):       #Rotacion -90º
+            arrPosEPR[0][0] = p[0][1] + arrPos[1][0]
+            arrPosEPR[0][1] = -p[0][0] + arrPos[1][1]
+    elif(iniOfin == 1):       #Rotacion del punto final
+        p = [[arrPos[nMovimientos-1][0]-arrPos[nMovimientos-2][0], arrPos[nMovimientos-1][1]-arrPos[nMovimientos-2][1]]]
+        if(rnd == 0):       #Rotacion 90º
+            arrPosEPR[nMovimientos-1][0] = -p[0][1] + arrPos[nMovimientos-2][0]
+            arrPosEPR[nMovimientos-1][1] = p[0][0] + arrPos[nMovimientos-2][1]
+        elif(rnd == 1):       #Rotacion -90º
+            arrPosEPR[nMovimientos-1][0] = p[0][1] + arrPos[nMovimientos-2][0]
+            arrPosEPR[nMovimientos-1][1] = -p[0][0] + arrPos[nMovimientos-2][1]
+    return arrPosEPR
 
+def reptation(arrPos, iniOfin):        #Funcion que elimina la primer posicion de un arreglo y genera una nueva entregando un nuevo arreglo
+    arrPosR = [p.copy() for p in arrPos]
+    if(iniOfin == 0):
+        arrPosR.pop(0)
+        arrPosR.append(rndPos(arrPos[len(arrPos)-1]))
+    elif(iniOfin == 1):
+        arrPosR.pop(nMovimientos-1)
+        arrPosR.insert(0, rndPos(arrPos[0]))
+    return arrPosR
+
+def kink_jump(arrPos, kjIndex):         
+    arrPosKJ = [p.copy() for p in arrPos]
+    if  ((arrPos[kjIndex][0] == arrPos[kjIndex-1][0]+1 and arrPos[kjIndex][1] == arrPos[kjIndex+1][1]-1) or (arrPos[kjIndex][0] == arrPos[kjIndex+1][0]+1 and arrPos[kjIndex][1] == arrPos[kjIndex-1][1]-1)):
+        arrPosKJ[kjIndex][0] = arrPosKJ[kjIndex][0] - 1
+        arrPosKJ[kjIndex][1] = arrPosKJ[kjIndex][1] + 1
+    elif((arrPos[kjIndex][0] == arrPos[kjIndex-1][0]+1 and arrPos[kjIndex][1] == arrPos[kjIndex+1][1]+1) or (arrPos[kjIndex][0] == arrPos[kjIndex+1][0]+1 and arrPos[kjIndex][1] == arrPos[kjIndex-1][1]+1)):
+        arrPosKJ[kjIndex][0] = arrPosKJ[kjIndex][0] - 1
+        arrPosKJ[kjIndex][1] = arrPosKJ[kjIndex][1] - 1
+    elif((arrPos[kjIndex][0] == arrPos[kjIndex+1][0]-1 and arrPos[kjIndex][1] == arrPos[kjIndex-1][1]-1) or (arrPos[kjIndex][0] == arrPos[kjIndex-1][0]-1 and arrPos[kjIndex][1] == arrPos[kjIndex-1][1]-1)):
+        arrPosKJ[kjIndex][0] = arrPosKJ[kjIndex][0] + 1
+        arrPosKJ[kjIndex][1] = arrPosKJ[kjIndex][1] + 1
+    elif((arrPos[kjIndex][0] == arrPos[kjIndex-1][0]-1 and arrPos[kjIndex][1] == arrPos[kjIndex+1][1]+1) or (arrPos[kjIndex][0] == arrPos[kjIndex+1][0]+1 and arrPos[kjIndex][1] == arrPos[kjIndex-1][1]-1)):
+        arrPosKJ[kjIndex][0] = arrPosKJ[kjIndex][0] + 1
+        arrPosKJ[kjIndex][1] = arrPosKJ[kjIndex][1] - 1
+    return arrPosKJ
+
+def crankshaft(arrPos, csIndex):
+    arrPosCS = [p.copy() for p in arrPos]
+    puedeAdelante = csIndex + 2 < len(arrPos)
+    puedeAtras = csIndex - 2 >= 0
+    if(puedeAdelante and ((arrPos[csIndex][0] == arrPos[csIndex+1][0]-1 and arrPos[csIndex][1] == arrPos[csIndex-1][1]+1 and arrPos[csIndex+1][1] == arrPos[csIndex+2][1]+1) or (arrPos[csIndex][0] == arrPos[csIndex+1][0]+1 and arrPos[csIndex][1] == arrPos[csIndex-1][1]+1 and arrPos[csIndex+1][1] == arrPos[csIndex+2][1]+1))):
+        arrPosCS[csIndex][1] = arrPos[csIndex][1] - 2
+        arrPosCS[csIndex+1][1] = arrPos[csIndex+1][1] - 2
+    elif(puedeAtras and ((arrPos[csIndex][0] == arrPos[csIndex-1][0]-1 and arrPos[csIndex][1] == arrPos[csIndex+1][1]+1 and arrPos[csIndex-1][1] == arrPos[csIndex-2][1]+1) or (arrPos[csIndex][0] == arrPos[csIndex-1][0]+1 and arrPos[csIndex][1] == arrPos[csIndex+1][1]+1 and arrPos[csIndex-1][1] == arrPos[csIndex-2][1]+1))):
+        arrPosCS[csIndex][1] = arrPos[csIndex][1] - 2
+        arrPosCS[csIndex-1][1] = arrPos[csIndex-1][1] - 2
+    elif(puedeAdelante and ((arrPos[csIndex][0] == arrPos[csIndex+1][0]-1 and arrPos[csIndex][1] == arrPos[csIndex-1][1]-1 and arrPos[csIndex+1][1] == arrPos[csIndex+2][1]-1) or (arrPos[csIndex][0] == arrPos[csIndex+1][0]+1 and arrPos[csIndex][1] == arrPos[csIndex-1][1]-1 and arrPos[csIndex+1][1] == arrPos[csIndex+2][1]-1))):
+        arrPosCS[csIndex][1] = arrPos[csIndex][1] + 2
+        arrPosCS[csIndex+1][1] = arrPos[csIndex+1][1] + 2
+    elif(puedeAtras and ((arrPos[csIndex][0] == arrPos[csIndex-1][0]-1 and arrPos[csIndex][1] == arrPos[csIndex+1][1]-1 and arrPos[csIndex-1][1] == arrPos[csIndex-2][1]-1) or (arrPos[csIndex][0] == arrPos[csIndex-1][0]+1 and arrPos[csIndex][1] == arrPos[csIndex+1][1]-1 and arrPos[csIndex-1][1] == arrPos[csIndex-2][1]-1))):
+        arrPosCS[csIndex][1] = arrPos[csIndex][1] + 2
+        arrPosCS[csIndex-1][1] = arrPos[csIndex-1][1] + 2
+    elif(puedeAdelante and ((arrPos[csIndex][1] == arrPos[csIndex+1][1]+1 and arrPos[csIndex][0] == arrPos[csIndex-1][0]-1 and arrPos[csIndex+1][0] == arrPos[csIndex+2][0]-1) or (arrPos[csIndex][1] == arrPos[csIndex+1][1]-1 and arrPos[csIndex][0] == arrPos[csIndex-1][0]-1 and arrPos[csIndex+1][0] == arrPos[csIndex+2][0]-1))):
+        arrPosCS[csIndex][0] = arrPos[csIndex][0] + 2
+        arrPosCS[csIndex+1][0] = arrPos[csIndex+1][0] + 2
+    elif(puedeAtras and ((arrPos[csIndex][1] == arrPos[csIndex-1][1]+1 and arrPos[csIndex][0] == arrPos[csIndex+1][0]-1 and arrPos[csIndex-1][0] == arrPos[csIndex-2][0]-1) or (arrPos[csIndex][1] == arrPos[csIndex-1][1]-1 and arrPos[csIndex][0] == arrPos[csIndex+1][0]-1 and arrPos[csIndex-1][0] == arrPos[csIndex-2][0]-1))):
+        arrPosCS[csIndex][0] = arrPos[csIndex][0] + 2
+        arrPosCS[csIndex-1][0] = arrPos[csIndex-1][0] + 2
+    elif(puedeAdelante and ((arrPos[csIndex][1] == arrPos[csIndex+1][1]+1 and arrPos[csIndex][0] == arrPos[csIndex-1][0]+1 and arrPos[csIndex+1][0] == arrPos[csIndex+2][0]+1) or (arrPos[csIndex][1] == arrPos[csIndex+1][1]-1 and arrPos[csIndex][0] == arrPos[csIndex-1][0]+1 and arrPos[csIndex+1][0] == arrPos[csIndex+2][0]+1))):
+        arrPosCS[csIndex][0] = arrPos[csIndex][0] - 2
+        arrPosCS[csIndex+1][0] = arrPos[csIndex+1][0] - 2
+    elif(puedeAtras and ((arrPos[csIndex][1] == arrPos[csIndex-1][1]+1 and arrPos[csIndex][0] == arrPos[csIndex+1][0]+1 and arrPos[csIndex-1][0] == arrPos[csIndex-2][0]+1) or (arrPos[csIndex][1] == arrPos[csIndex-1][1]-1 and arrPos[csIndex][0] == arrPos[csIndex+1][0]+1 and arrPos[csIndex-1][0] == arrPos[csIndex-2][0]+1))):
+        arrPosCS[csIndex][0] = arrPos[csIndex][0] - 2
+        arrPosCS[csIndex-1][0] = arrPos[csIndex-1][0] - 2
+    return arrPosCS
+    
 random.seed(10)
-nPruebas = 10   #Numero de Pruebas
-nMovimientos = 100  #Numero de movimientos por prueba
-maxTries = 200  #Maximo numero de intentos para no revisitar una coordenada
+nPruebas = 1   #Numero de Pruebas
+nMovimientos = 10  #Numero de movimientos por prueba
+maxTries = 100  #Maximo numero de intentos para no revisitar una coordenada
+
 desc = 0    #Cantidad de pruebas descartadas
 
 prom = open(f"PromediosRWSA.txt","a")
@@ -88,13 +136,10 @@ while(i < nPruebas):
     yPos = []   #Posicion y
     contTries = 0    #Contador de repetidos
 
-    prueba = open(f"Prueba{i+1}.txt","a")
-    prueba.truncate(0)
-
     j = 0
     while(j < nMovimientos):
         posAux = rndPos(pos)
-        if(chkPos(posAux)):
+        if(chkPos(N, posAux)):
             contTries+=1
             if(contTries >= maxTries):
                 for k in range(j):
@@ -110,17 +155,16 @@ while(i < nPruebas):
             j+=1    
 
     if (contTries<maxTries):
-        #reptation(pos)
-        #end_point_rotation()
+        #Graficar X vs Y
         xPos = [N[x][0] for x in range(len(N))]
         yPos = [N[y][1] for y in range(len(N))]
-        prueba.write(f"\nPrueba {i}: \nPosicion final: {pos}\n")
         fig,ax = plt.subplots()
         ax.plot(xPos,yPos, marker = "o")
         ax.set_title(f"Prueba {i+1} X vs Y")
         ax.set_xlabel("Valores de x")
         ax.set_ylabel("Valores de y")
-        print(len(set(zip(xPos,yPos)))) #Puntos distintos graficados
+        #print(len(set(zip(xPos,yPos)))) #Puntos distintos graficados
+
         i+=1
     else:
         desc+=1
@@ -135,4 +179,63 @@ ax.set_title(f"Prueba")
 ax.set_xlabel("Numero de pasos")
 ax.set_ylabel("Desplazamineto cuadratico")
 plt.show()
-print(desc)
+
+
+cantMods = 5000
+posiciones = open(f"Posiciones.xyz", "w")
+posiciones.truncate(0)
+posiciones.close()
+for i in range(cantMods):
+    contTries = 0
+    
+    while(contTries < maxTries):
+        NAntes = [p.copy() for p in N]
+        rand = random.randint(1, 4)
+        if(rand == 1):
+            ind = list(range(1, len(N) - 1))
+            random.shuffle(ind)
+            for rnd in ind:
+                arrPosKJ = kink_jump(N, rnd)
+                if(chkArray(arrPosKJ) == False and chkArrayEqual(N, arrPosKJ) == False):
+                    N = arrPosKJ
+                    break
+        elif(rand == 2):
+            opc = [0, 1]
+            random.shuffle(opc)
+            for rnd in opc:
+                arrPosR = reptation(N, rnd)
+                if(chkArray(arrPosR) == False and chkArrayEqual(N, arrPosR) == False):
+                    N = arrPosR
+                    break
+        elif(rand == 3):
+            opc = [0, 1]
+            random.shuffle(opc)
+            for rnd in opc:
+                arrPosEPR = end_point_rotation(N, rnd)
+                if(chkArray(arrPosEPR) == False and chkArrayEqual(N, arrPosEPR) == False):
+                    N = arrPosEPR
+                    break
+        elif(rand == 4):
+            ind = list(range(1, len(N) - 2))
+            random.shuffle(ind)
+            for rnd in ind:
+                arrPosCS = crankshaft(N, rnd)
+                if(chkArray(arrPosCS) == False and chkArrayEqual(N, arrPosCS) == False):
+                    N = arrPosCS
+                    break
+        if(chkArrayEqual(NAntes, N) == False):
+            break
+        else:
+            contTries += 1
+    if(contTries >= maxTries):
+        print("No se encontro ningun movimiento valido")
+        break
+
+    if((i + 1) % 100 == 0):
+        posiciones = open(f"Posiciones.xyz", "a")
+        posiciones.write(f"{len(N)}\n")
+        posiciones.write("0\n")
+        for p in N:
+            posiciones.write(f"C {p[0]} {p[1]} 0\n")
+        posiciones.close()
+        print(f"Se guardo la modificacion {i + 1} en Posiciones.xyz")
