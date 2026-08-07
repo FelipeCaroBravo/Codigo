@@ -1,20 +1,28 @@
 import math
 r = 50
-N = []
-def vecinos ():
+
+def esVecino(arr, ind1, ind2):
+    d = math.sqrt((arr[ind1][0] - arr[ind2][0])**2 + (arr[ind1][1] - arr[ind2][1])**2 + (arr[ind1][2] - arr[ind2][2])**2)
+    if (d <= r):
+        return True
+    else:
+        return False
+
+def vecinos (f):
     N = []
-    lat = open("lattice.xyz", "r")
+    lat = open(f, "r")
     latL = lat.readlines()
     lat.close()
     for lin in latL[2:]:
         ind = lin.strip().split()
         x, y, z = float(ind[1]), float(ind[2]), float(ind[3])
         N.append([x, y, z])
-
+    vecinosPos = [[] for _ in range(len(N))]
     for i in range(len(N)):
         for j in range(i + 1, len(N)):
-            d = math.sqrt((N[i][0] - N[j][0])**2 + (N[i][1] - N[j][1])**2 + (N[i][2] - N[j][2])**2)
-            if (d <= r):
+            if (esVecino(N, i, j)):
+                vecinosPos[i].append(j)
+                vecinosPos[j].append(i)
                 print(f"El punto {i} es vecino de {j}")
 
-vecinos()
+vecinos("lattice.xyz")
