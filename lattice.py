@@ -4,7 +4,8 @@ import numpy as np
 import os
 
 r = 50      # Radio maximo para considerar que dos puntos de la grilla son vecinos.
-T = 1000     # Temperatura inicial   
+T = 1000     # Temperatura inicial
+fT = 0.9        # Factor de disminucion de la temperatura   
 k = 0.001    # Constante que pondera la energia asociada a los angulos.   
 angArr = 180        # Angulo objetivo de la cadena.      
 e = 10000       # Penalizacion energetica por posiciones repetidas.
@@ -15,7 +16,12 @@ nMovimientos = 20
 
 cantMods = 5000     # Cantidad total de modificaciones que se intentaran realizar sobre la cadena.
 nCiclos = 100       # Cada cuantas modificaciones se guarda la configuracion y se disminuye la temperatura.
-maxTries = 200      # Numero maximo de intentos para encontrar un movimiento aceptado antes de detener el programa.
+maxTries = 300      # Numero maximo de intentos para encontrar un movimiento aceptado antes de detener el programa.
+
+archivoLattice = "icosidodecaedro_truncado.xyz"              #Archivo de entrada con la grilla
+archivoTopo = "topo.tcl"                    #Archivo de entrada con la topologia
+archivoSalida = "PosicionesLattice.xyz"     #Archivo de salida para visualizar en VMD
+
 random.seed(10)
 
 def chkArrayEqual(arrPos, arrPos1):         #Funcion que revisa si dos arreglos de posiciones son iguales
@@ -23,22 +29,11 @@ def chkArrayEqual(arrPos, arrPos1):         #Funcion que revisa si dos arreglos 
         return False
     return all(np.array_equal(arrPos[i], arrPos1[i]) for i in range(len(arrPos)))
 
-def chkArray(arrPos):        #Funcion que revisa si el arreglo contiene posiciones repetidas
-    return any(np.array_equal(arrPos[i], arrPos[j]) for i in range(len(arrPos)) for j in range(i + 1, len(arrPos)))
-
-def chkTopologia(indArr, conexionesCadena):         #Funcion que revisa si la cadena respeta las conexiones de la topologia
-    for i in range(len(conexionesCadena)):
-        for j in conexionesCadena[i]:
-            if(i < j):
-                if(esVecino(grid, indArr[i], indArr[j]) == False):
-                    return False
-    return True
-
-def contRepetidos(arrPos):           #Funcion que cuenta cuantas posiciones repetidas tiene el arreglo
+def contRepetidos(indArr):           #Funcion que cuenta cuantas posiciones repetidas tiene el arreglo
     cont = 0
-    for i in range(len(arrPos)):
-        for j in range(i + 1, len(arrPos)):
-            if(np.array_equal(arrPos[i], arrPos[j])):
+    for i in range(len(indArr)):
+        for j in range(i + 1, len(indArr)):
+            if(indArr[i] == indArr[j]):
                 cont += 1
     return cont
 
@@ -137,14 +132,16 @@ def angulosCadena(arr, conexionesCadena):       #Funcion que calcula los angulos
                 pB = arr[i]
                 pC = arr[vecinos[k]]
                 ang = angulo3P(pA, pB, pC)
-                angulos.append(ang)
+                if(ang != None):
+                    angulos.append(ang)
     return angulos
 
-def calcular_E(arr, conexionesCadena):      #Funcion que calcula la energia total de una configuracion
-    angCad = np.array(angulosCadena(arr, conexionesCadena))
-    E = np.sum(k*((angCad-angArr)**2))
-    if (chkArray(arr)):
-        E+=e * contRepetidos(arr)
+def calcular_E(arr, indArr, conexionesCadena):      #Funcion que calcula la energia total de una configuracion
+    angulos = angulosCadena(arr, conexionesCadena)
+    E = 0
+    for ang in angulos:
+        E += k*((ang - angArr)**2)
+    E += e * contRepetidos(indArr)
     return E
 
 def leer_topologia(nombreArchivo):      #Funcion que lee un archivo topo.tcl y guarda las conexiones de la cadena
@@ -176,53 +173,20 @@ def leer_topologia(nombreArchivo):      #Funcion que lee un archivo topo.tcl y g
         conexionesCadena[b].append(a)
     return conexionesCadena
 
-def crear_conexiones_lineales(n):       #Funcion que crea las conexiones de una cadena lineal
-    conexionesCadena = [[] for _ in range(n)]
-    for i in range(n - 1):
-        conexionesCadena[i].append(i + 1)
-        conexionesCadena[i + 1].append(i)
-    return conexionesCadena
-
-def crear_cadena_desde_topologia(conexionesCadena):     #Funcion que crea una cadena inicial respetando la topologia
-    intentos = 0
-    while(intentos < 1000):
-        N = [None for _ in range(len(conexionesCadena))]
-        indArr = [-1 for _ in range(len(conexionesCadena))]
-        usados = []
-        indInicio = random.randint(0, len(grid) - 1)
-        N[0] = grid[indInicio]
-        indArr[0] = indInicio
-        usados.append(indInicio)
-        cola = [0]
-        flag = True
-        while(len(cola) > 0 and flag == True):
-            actual = cola.pop(0)
-            vecinosTopo = conexionesCadena[actual].copy()
-            random.shuffle(vecinosTopo)
-            for vecinoCadena in vecinosTopo:
-                if(indArr[vecinoCadena] == -1):
-                    vecinosGrid = vecinosPos[indArr[actual]].copy()
-                    random.shuffle(vecinosGrid)
-                    encontrado = False
-                    for v in vecinosGrid:
-                        if(v not in usados):
-                            indArr[vecinoCadena] = v
-                            N[vecinoCadena] = grid[v]
-                            usados.append(v)
-                            cola.append(vecinoCadena)
-                            encontrado = True
-                            break
-                    if(encontrado == False):
-                        flag = False
-                        break
-        if(flag == True and -1 not in indArr):
-            if(chkTopologia(indArr, conexionesCadena)):
-                return N, indArr
-        intentos += 1
-    print("No se pudo crear una cadena inicial conectada con esa topologia")
+def rndArr():        #Funcion que crea una cadena lineal aleatoria con puntos vecinos
+    N = []
+    N.append(grid[0])
+    ind = 0
+    indArr = [0]
+    while(len(N) < nMovimientos):
+        ind = random.choice(vecinosPos[ind])
+        N.append(grid[ind])
+        indArr.append(ind)
+    print(f"{indArr} \n {len(N)}")
     return N, indArr
+
 grid = []
-lat = open("lattice.xyz", "r")
+lat = open(archivoLattice, "r")
 latL = lat.readlines()
 lat.close()
 for lin in latL[2:]:
@@ -237,90 +201,85 @@ for i in range(len(grid)):
             vecinosPos[j].append(i)
             #print(f"El punto {i} es vecino de {j}")
 
-archivoTopo = "topo.tcl"
 if(os.path.exists(archivoTopo)):
     conexionesCadena = leer_topologia(archivoTopo)
     nMovimientos = len(conexionesCadena)
-    N, indArr = crear_cadena_desde_topologia(conexionesCadena)
-    print("Se uso archivo de topologia")
-    print(conexionesCadena)
-    print(indArr)
-    if(chkTopologia(indArr, conexionesCadena)):
-        print("La cadena inicial respeta la topologia")
-    else:
-        print("La cadena inicial NO respeta la topologia")
-        exit()
-else:
     N = []
-    N.append(grid[0])
-    indArr = [0]
-    ind = 0
-    while(len(N) < nMovimientos):
-        ind = random.choice(vecinosPos[ind])
-        N.append(grid[ind])
-        indArr.append(ind)
-    conexionesCadena = crear_conexiones_lineales(len(N))
-    print("No se encontro archivo de topologia, se creo cadena lineal")
+    indArr = []
+    for i in range(nMovimientos):
+        N.append(grid[0])
+        indArr.append(0)
+    print("Se uso archivo de topologia")
+    print("La cadena inicial parte con todos los puntos en grid[0]")
+else:
+    N, indArr = rndArr()
+    conexionesCadena = [[] for _ in range(nMovimientos)]
+    for i in range(nMovimientos - 1):
+        conexionesCadena[i].append(i + 1)
+        conexionesCadena[i + 1].append(i)
+    print("No se encontro archivo de topologia, se creo cadena lineal aleatoria")
     print(conexionesCadena)
-    print(indArr)
 
-posiciones = open(f"PosicionesLattice.xyz", "w")
-posiciones.truncate(0)
-posiciones.close()
+print("La cadena inicial parte con todos los puntos en grid[0]")
+open(archivoSalida, "w").close()
+enlacesCadena = enlaces_cs(conexionesCadena)
+EActual = calcular_E(N,indArr, conexionesCadena)
 for i in range(cantMods):
     contTries = 0
-
     while(contTries < maxTries):
-        NAntes = [p.copy() for p in N]
+        indArrAntes = indArr.copy()
         rand = random.randint(0, 1)
         if(rand == 0):
             ind = list(range(len(N)))
             random.shuffle(ind)
             for rnd in ind:
                 kjArr, kjIndArr = kink_jump(N, indArr, rnd, conexionesCadena)
-                deltaE = calcular_E(kjArr, conexionesCadena) - calcular_E(N, conexionesCadena)
-                if(deltaE <= 0):
-                    P = 1
-                else:
-                    P = math.exp(-deltaE / T)
-                prob = random.random()
-                if(prob < P):
-                    if(chkArrayEqual(N, kjArr) == False):
+                if(indArr != kjIndArr):
+                    ENueva = calcular_E(kjArr, kjIndArr, conexionesCadena)
+                    deltaE = ENueva - EActual
+                    if(deltaE <= 0):
+                        P = 1
+                    else:
+                        P = math.exp(-deltaE / T)
+                    prob = random.random()
+                    if(prob < P):
                         N = kjArr
                         indArr = kjIndArr
+                        EActual = ENueva
                         break
         elif(rand == 1):
-            enlaces = enlaces_cs(conexionesCadena)
+            enlaces = enlacesCadena.copy()
             random.shuffle(enlaces)
             for enlace in enlaces:
                 b = enlace[0]
                 c = enlace[1]
                 csArr, csIndArr = crankshaft(N, indArr, b, c, conexionesCadena)
-                deltaE = calcular_E(csArr, conexionesCadena) - calcular_E(N, conexionesCadena)
-                if(deltaE <= 0):
-                    P = 1
-                else:
-                    P = math.exp(-deltaE / T)
-                prob = random.random()
-                if(prob < P):
-                    if(chkArrayEqual(N, csArr) == False):
+                if(indArr != csIndArr):
+                    ENueva = calcular_E(csArr, csIndArr, conexionesCadena)
+                    deltaE = ENueva - EActual
+                    if(deltaE <= 0):
+                        P = 1
+                    else:
+                        P = math.exp(-deltaE / T)
+                    prob = random.random()
+                    if(prob < P):
                         N = csArr
                         indArr = csIndArr
+                        EActual = ENueva
                         break
-        if(chkArrayEqual(NAntes, N) == False):
-            break 
+        if(indArrAntes != indArr):
+            break
         else:
             contTries += 1
     if(contTries >= maxTries):
         print("No se encontro ningun movimiento valido")
         break
-
     if((i + 1) % nCiclos == 0):
-        T *= 0.9
-        posiciones = open(f"PosicionesLattice.xyz", "a")
+        T *= fT
+        posiciones = open(archivoSalida, "a")
         posiciones.write(f"{len(N)}\n")
-        posiciones.write("0\n")
+        posiciones.write(f"E = {EActual} | T = {T}\n")
         for p in N:
             posiciones.write(f"C {p[0]} {p[1]} {p[2]}\n")
         posiciones.close()
-        print(f"Se guardo la modificacion {i + 1} en PosicionesLattice.xyz")
+        print(f"Se guardo la modificacion {i + 1} en {archivoSalida} | E = {EActual} | T = {T}")
