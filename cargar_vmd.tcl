@@ -1,68 +1,146 @@
-# ============================================
-# Script VMD: cargar grilla y cadena con topologia
-# ============================================
+# ============================================================
+# CARGAR GRILLA Y CADENA EN VMD
+# ============================================================
 
-# Carpeta donde estan los archivos
-set dir "D:/u/ProgramaDeHonor/Codigo"
+package require topotools
 
-# Archivos de entrada
-set archivoGrilla "$dir/icosidodecaedro_truncado.xyz"
-set topoGrilla "$dir/icosidodecaedro_truncado_topo.tcl"
 
+# ============================================================
+# 0. ELIMINAR MOLECULAS CARGADAS ANTERIORMENTE
+# ============================================================
+
+foreach mol [molinfo list] {
+    mol delete $mol
+}
+
+puts "Moleculas anteriores eliminadas."
+
+
+# ============================================================
+# DIRECTORIO DEL SCRIPT
+# ============================================================
+
+set dir [file dirname [info script]]
+
+
+# ============================================================
+# ARCHIVOS
+# ============================================================
+
+# Grilla
+set archivoGrid "$dir/lattice.xyz"
+set topoGrid "$dir/load_lattice_topo.tcl"
+
+# Cadena
 set archivoCadena "$dir/PosicionesLattice.xyz"
 set topoCadena "$dir/topo.tcl"
 
-# Borrar moleculas cargadas anteriormente
-mol delete all
+# ============================================================
+# 1. CARGAR GRILLA
+# ============================================================
 
-# Cargar paquete TopoTools
-package require topotools
+if {[file exists $archivoGrid]} {
 
-# ============================================
-# 1. Cargar grilla
-# ============================================
+    puts "Cargando grilla: $archivoGrid"
 
-mol new $archivoGrilla type xyz waitfor all autobonds off
-set molGrilla [molinfo top]
+    mol new $archivoGrid type xyz autobonds off waitfor all
 
-# Si existe archivo de topologia para la grilla, cargarlo
-if {[file exists $topoGrilla]} {
-    mol top $molGrilla
-    source $topoGrilla
-    puts "Topologia de la grilla cargada"
+    set molGrid [molinfo top]
+
+    # Asegurar que la grilla sea la molecula activa
+    mol top $molGrid
+
+
+    # --------------------------------------------------------
+    # CARGAR TOPOLOGIA DE LA GRILLA
+    # --------------------------------------------------------
+
+    if {[file exists $topoGrid]} {
+
+        puts "Cargando topologia de la grilla..."
+
+        source $topoGrid
+
+    } else {
+
+        puts "ADVERTENCIA: no se encontro load_lattice_topo.tcl"
+    }
+
 } else {
-    puts "No se encontro topologia para la grilla"
+
+    puts "ERROR: no se encontro lattice.xyz"
 }
 
-# Estilo visual de la grilla
-mol modstyle 0 $molGrilla Lines
-mol modcolor 0 $molGrilla ColorID 10
-mol modmaterial 0 $molGrilla Transparent
 
-# ============================================
-# 2. Cargar cadena
-# ============================================
+# ============================================================
+# 2. CARGAR CADENA
+# ============================================================
 
-mol new $archivoCadena type xyz waitfor all autobonds off
-set molCadena [molinfo top]
+if {[file exists $archivoCadena]} {
 
-# Cargar topologia de la cadena
-if {[file exists $topoCadena]} {
+    puts "Cargando cadena: $archivoCadena"
+
+    mol new $archivoCadena type xyz autobonds off waitfor all
+
+    set molCadena [molinfo top]
+
+    # Asegurar que la cadena sea la molecula activa
     mol top $molCadena
-    source $topoCadena
-    puts "Topologia de la cadena cargada"
+
+
+    # ========================================================
+    # 3. TOPOLOGIA DE LA CADENA
+    # ========================================================
+
+    if {[file exists $topoCadena]} {
+
+        puts "Se encontro topo.tcl"
+        puts "Usando topologia definida para la cadena"
+
+        source $topoCadena
+
+    } else {
+
+        puts "No se encontro topo.tcl"
+        puts "Creando cadena lineal automaticamente"
+
+        set numAtoms [molinfo $molCadena get numatoms]
+
+        for {set i 0} {$i < ($numAtoms - 1)} {incr i} {
+
+            set j [expr {$i + 1}]
+
+            topo addbond $i $j
+        }
+    }
+
+
+    # ========================================================
+    # 4. REPRESENTACION VISUAL DE POSICIONESLATTICE
+    # ========================================================
+
+    # Seleccion: all
+    mol modselect 0 $molCadena all
+
+    # Drawing Method: CPK
+    # Sphere Scale: 8.0
+    # Bond Radius: 7.0
+    # Sphere Resolution: 12
+    # Bond Resolution: 12
+    mol modstyle 0 $molCadena CPK 8.0 7.0 12 12
+
+    # Coloring Method: Index
+    mol modcolor 0 $molCadena Index
+
+    # Material: Opaque
+    mol modmaterial 0 $molCadena Opaque
 } else {
-    puts "No se encontro topologia de cadena"
+    puts "ERROR: no se encontro PosicionesLattice.xyz"
 }
-
-# Estilo visual de la cadena
-mol modstyle 0 $molCadena CPK 5.0 5.0 12.0 12.0
-mol modcolor 0 $molCadena Index
-mol modmaterial 0 $molCadena Opaque
-mol modselect 0 $molCadena all
-
-# Ir al primer frame
-animate goto 0
-
-# Centrar vista
+# ============================================================
+# 5. AJUSTAR VISTA
+# ============================================================
 display resetview
+puts "=========================================="
+puts "Carga terminada"
+puts "=========================================="

@@ -2,6 +2,7 @@ import math
 import random
 import numpy as np
 import os
+from collections import Counter
 
 r = 50      # Radio maximo para considerar que dos puntos de la grilla son vecinos.
 T = 1000     # Temperatura inicial
@@ -9,7 +10,9 @@ fT = 0.9        # Factor de disminucion de la temperatura
 k = 0.001    # Constante que pondera la energia asociada a los angulos.   
 angArr = 180        # Angulo objetivo de la cadena.      
 e = 10000       # Penalizacion energetica por posiciones repetidas.
+eCruce = 10000     # Penalizacion por cada cruce entre segmentos
 
+tolCruce = 0.2     # Tolerancia geometrica para considerar cruce
 # Numero de puntos de la cadena si no existe archivo de topologia.
 # Si existe topo.tcl, este valor se reemplaza por el numero de puntos de la topologia.
 nMovimientos = 20
@@ -18,33 +21,23 @@ cantMods = 5000     # Cantidad total de modificaciones que se intentaran realiza
 nCiclos = 100       # Cada cuantas modificaciones se guarda la configuracion y se disminuye la temperatura.
 maxTries = 300      # Numero maximo de intentos para encontrar un movimiento aceptado antes de detener el programa.
 
-archivoLattice = "icosidodecaedro_truncado.xyz"              #Archivo de entrada con la grilla
+archivoLattice = "lattice.xyz"              #Archivo de entrada con la grilla
 archivoTopo = "topo.tcl"                    #Archivo de entrada con la topologia
 archivoSalida = "PosicionesLattice.xyz"     #Archivo de salida para visualizar en VMD
 
 random.seed(10)
 
-def chkArrayEqual(arrPos, arrPos1):         #Funcion que revisa si dos arreglos de posiciones son iguales
-    if len(arrPos) != len(arrPos1):
-        return False
-    return all(np.array_equal(arrPos[i], arrPos1[i]) for i in range(len(arrPos)))
-
 def contRepetidos(indArr):           #Funcion que cuenta cuantas posiciones repetidas tiene el arreglo
-    cont = 0
-    for i in range(len(indArr)):
-        for j in range(i + 1, len(indArr)):
-            if(indArr[i] == indArr[j]):
-                cont += 1
-    return cont
+    conteos = Counter(indArr)
+    return sum(cantidad * (cantidad - 1) // 2 for cantidad in conteos.values())
 
 def esVecino(arr, ind1, ind2):           #Funcion que revisa si dos puntos son vecinos segun la distancia r
     if(ind1 == ind2):
         return False
-    d = math.sqrt((arr[ind1][0] - arr[ind2][0])**2 + (arr[ind1][1] - arr[ind2][1])**2 + (arr[ind1][2] - arr[ind2][2])**2)
-    if (d <= r):
-        return True
-    else:
-        return False
+    dx = arr[ind1][0] - arr[ind2][0]
+    dy = arr[ind1][1] - arr[ind2][1]
+    dz = arr[ind1][2] - arr[ind2][2]
+    return dx*dx + dy*dy + dz*dz <= r*r
 
 def kink_jump(arr, indArr, b, conexionesCadena):        #Funcion que intenta mover un punto manteniendo sus conexiones
     kjArr = arr.copy()
@@ -111,8 +104,8 @@ def enlaces_cs(conexionesCadena):       #Funcion que crea una lista de enlaces p
     return enlaces
 
 def angulo3P(pA, pB, pC):       #Funcion que calcula el angulo formado por tres puntos
-    v1 = np.array(pA) - np.array(pB)
-    v2 = np.array(pC) - np.array(pB)
+    v1 = pA - pB
+    v2 = pC - pB
     norma1 = np.linalg.norm(v1)
     norma2 = np.linalg.norm(v2)
     if(norma1 == 0 or norma2 == 0):
@@ -136,12 +129,14 @@ def angulosCadena(arr, conexionesCadena):       #Funcion que calcula los angulos
                     angulos.append(ang)
     return angulos
 
-def calcular_E(arr, indArr, conexionesCadena):      #Funcion que calcula la energia total de una configuracion
+def calcular_E(arr, indArr, enlacesCadena):      #Funcion que calcula la energia total de una configuracion
     angulos = angulosCadena(arr, conexionesCadena)
     E = 0
     for ang in angulos:
         E += k*((ang - angArr)**2)
     E += e * contRepetidos(indArr)
+    nCruces = contCruces(arr, indArr, enlacesCadena)
+    E += eCruce * nCruces
     return E
 
 def leer_topologia(nombreArchivo):      #Funcion que lee un archivo topo.tcl y guarda las conexiones de la cadena
@@ -185,6 +180,76 @@ def rndArr():        #Funcion que crea una cadena lineal aleatoria con puntos ve
     print(f"{indArr} \n {len(N)}")
     return N, indArr
 
+def distanciaSegmentos(p1, p2, q1, q2):         # Calcula la distancia minima entre dos segmentos en 3D
+    u = p2 - p1
+    v = q2 - q1
+    w = p1 - q1
+    a = np.dot(u, u)
+    b = np.dot(u, v)
+    c = np.dot(v, v)
+    d = np.dot(u, w)
+    eSeg = np.dot(v, w)
+    D = a * c - b * b
+    SMALL = 1e-12
+    if a < SMALL or c < SMALL:
+        return None
+    sD = D
+    tD = D
+    if D < SMALL:
+        sN = 0.0
+        sD = 1.0
+        tN = eSeg
+        tD = c
+    else:
+        sN = b * eSeg - c * d
+        tN = a * eSeg - b * d
+        if sN < 0:
+            sN = 0
+            tN = eSeg
+            tD = c
+        elif sN > sD:
+            sN = sD
+            tN = eSeg + b
+            tD = c
+    if tN < 0:
+        tN = 0
+        if -d < 0:
+            sN = 0
+        elif -d > a:
+            sN = sD
+        else:
+            sN = -d
+            sD = a
+    elif tN > tD:
+        tN = tD
+        if -d + b < 0:
+            sN = 0
+        elif -d + b > a:
+            sN = sD
+        else:
+            sN = -d + b
+            sD = a
+    sc = 0 if abs(sN) < SMALL else sN / sD
+    tc = 0 if abs(tN) < SMALL else tN / tD
+    punto1 = p1 + sc * u
+    punto2 = q1 + tc * v
+    return np.linalg.norm(punto1 - punto2)
+
+def contCruces(arr, indArr, enlaces):       # Cuenta los cruces entre segmentos no conectados
+    cont = 0
+    for i in range(len(enlaces)):
+        a, b = enlaces[i]
+        for j in range(i + 1, len(enlaces)):
+            c, d = enlaces[j]
+            if a == c or a == d or b == c or b == d:
+                continue
+            if (indArr[a] == indArr[c] or indArr[a] == indArr[d] or indArr[b] == indArr[c] or indArr[b] == indArr[d]):
+                continue
+            distancia = distanciaSegmentos(arr[a], arr[b], arr[c], arr[d])
+            if distancia is not None and distancia <= tolCruce:
+                cont += 1
+    return cont
+
 grid = []
 lat = open(archivoLattice, "r")
 latL = lat.readlines()
@@ -193,6 +258,7 @@ for lin in latL[2:]:
     ind = lin.strip().split()
     x, y, z = float(ind[1]), float(ind[2]), float(ind[3])
     grid.append([x, y, z])
+grid = np.array(grid, dtype=float)
 vecinosPos = [[] for _ in range(len(grid))]
 for i in range(len(grid)):
     for j in range(i + 1, len(grid)):
@@ -223,7 +289,7 @@ else:
 print("La cadena inicial parte con todos los puntos en grid[0]")
 open(archivoSalida, "w").close()
 enlacesCadena = enlaces_cs(conexionesCadena)
-EActual = calcular_E(N,indArr, conexionesCadena)
+EActual = calcular_E(N,indArr, enlacesCadena)
 for i in range(cantMods):
     contTries = 0
     while(contTries < maxTries):
@@ -235,7 +301,7 @@ for i in range(cantMods):
             for rnd in ind:
                 kjArr, kjIndArr = kink_jump(N, indArr, rnd, conexionesCadena)
                 if(indArr != kjIndArr):
-                    ENueva = calcular_E(kjArr, kjIndArr, conexionesCadena)
+                    ENueva = calcular_E(kjArr, kjIndArr, enlacesCadena)
                     deltaE = ENueva - EActual
                     if(deltaE <= 0):
                         P = 1
@@ -255,7 +321,7 @@ for i in range(cantMods):
                 c = enlace[1]
                 csArr, csIndArr = crankshaft(N, indArr, b, c, conexionesCadena)
                 if(indArr != csIndArr):
-                    ENueva = calcular_E(csArr, csIndArr, conexionesCadena)
+                    ENueva = calcular_E(csArr, csIndArr, enlacesCadena)
                     deltaE = ENueva - EActual
                     if(deltaE <= 0):
                         P = 1
